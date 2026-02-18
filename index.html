@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Pancake Day Board Game</title>
+
+<!-- Подключаем новые шрифты: Chewy (заголовки) и Comfortaa (текст) -->
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Comfortaa:wght@400;700&display=swap" rel="stylesheet"/>
+
+<style>
+  :root{
+    --task-font-size: 24px;
+    --start-font-size: 22px;
+    
+    /* Цвета */
+    --primary-color: #ffb300;
+    --secondary-color: #ffca28;
+    --accent-color: #5d4037;
+    --text-color: #3e2723;
+
+    /* Размеры ЕЩЕ БОЛЬШЕ */
+    --tile-size: 160px; 
+    --hero-size: 140px; 
+    --tiles-inset: 20px;
+  }
+
+  html,body{
+    margin:0;
+    height:100%;
+    background:#3e2723;
+    /* Новый шрифт для основного текста */
+    font-family: 'Comfortaa', cursive; 
+    overflow: hidden; 
+  }
+
+  .game-wrap{
+    position:relative;
+    width: 100%;
+    height:100%;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    /* Фон */
+    background: url("https://i.postimg.cc/rmjLw5db/clean_image_(17).png") center/cover no-repeat fixed;
+  }
+
+  header{
+    display: none;
+  }
+
+  .board-container {
+    flex: 1 1 auto;
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .board{
+    position:relative;
+    width: min(1000px, 95vw);
+    height: min(600px, 70vh);
+    border-radius: 18px;
+  }
+
+  .tile{
+    position:absolute;
+    width: var(--tile-size);
+    height: var(--tile-size);
+    transform: translate(-50%, -50%);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index: 10;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  .tile-inner{
+    position:relative;
+    width:100%;
+    height:100%;
+  }
+
+  /* Блинчик */
+  .tile-inner img.board-img{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    pointer-events:none;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));
+  }
+
+  /* Номер вопроса */
+  .tile .badge{
+    position:absolute;
+    left:50%;
+    top: 55%; 
+    transform:translate(-50%, -50%);
+    width:40px;
+    height:40px;
+    border-radius:50%;
+    background: #fff;
+    color: var(--text-color);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:22px;
+    font-weight:900;
+    border: 3px solid var(--accent-color);
+    z-index:20;
+    pointer-events:none;
+    font-family: 'Chewy', cursive; /* Цифры тоже в стиле Chewy */
+  }
+
+  .tile.active{ cursor:pointer; }
+  .tile.active:hover { transform: translate(-50%, -50%) scale(1.1); }
+  
+  .tile.inactive{ 
+    cursor:default; 
+    filter: none; 
+    opacity: 1; 
+  }
+
+  /* Эффект пульсации для текущей цели */
+  .tile.target {
+    z-index: 100;
+    cursor: pointer;
+  }
+  .tile.target .tile-inner img.board-img{
+    animation: targetPulse 1.5s ease-in-out infinite;
+    filter: drop-shadow(0 0 15px #ffd700);
+  }
+  @keyframes targetPulse{
+    0%,100%{ transform: scale(1); }
+    50%{ transform: scale(1.15); }
+  }
+
+  /* Мышка */
+  .hero{
+    position:absolute;
+    width: var(--hero-size);
+    height: var(--hero-size);
+    transform: translate(-50%, -85%); 
+    pointer-events:none;
+    z-index: 2500;
+    transition: left .5s cubic-bezier(0.25, 1, 0.5, 1), top .5s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .hero img{
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    filter: drop-shadow(0 5px 10px rgba(0,0,0,.6));
+    animation: heroBob 2s ease-in-out infinite;
+  }
+  @keyframes heroBob{
+    0%{ transform: translateY(0); }
+    50%{ transform: translateY(-8px); }
+    100%{ transform: translateY(0); }
+  }
+
+  /* Старт и Финиш - ЕЩЕ БОЛЬШЕ */
+  .endcap{
+    position:absolute;
+    transform: translate(-50%, -50%);
+    padding:14px 28px;
+    border-radius:20px;
+    /* Новый шрифт для заголовков */
+    font-family: 'Chewy', cursive;
+    font-size:32px; 
+    letter-spacing: 1.5px;
+    color: #fff;
+    background: #5d4037;
+    border: 4px solid #ffca28;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.5);
+    z-index:5;
+  }
+
+  /* Панель управления (низ) */
+  .hud{
+    flex: 0 0 auto;
+    width: 100%;
+    display:flex;
+    gap:20px;
+    align-items:center;
+    justify-content:center;
+    padding: 15px;
+    background: transparent; 
+    box-shadow: none; 
+    z-index: 200;
+  }
+  
+  .roll-label{
+    color: #fff; 
+    font-weight:700;
+    font-size: 20px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+    display: none;
+  }
+  @media(min-width: 600px) {
+    .roll-label { display: block; }
+  }
+  
+  .roll-result{
+    min-width:100px;
+    color: var(--text-color);
+    font-weight:800;
+    text-align:center;
+    padding:8px 12px;
+    border-radius:12px;
+    background: #fff;
+    border: 2px solid var(--accent-color);
+    font-size: 22px;
+    font-family: 'Chewy', cursive; /* Шрифт результата */
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+  }
+
+  /* Кубик */
+  .dice2d{
+    width:80px;
+    height:80px;
+    border-radius:14px;
+    background: #fff;
+    box-shadow: 0 5px 0 #bbb, 0 8px 10px rgba(0,0,0,0.4);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    position:relative;
+    border: 1px solid #ddd;
+    transition: transform 0.1s;
+  }
+  .dice2d:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #bbb, 0 2px 4px rgba(0,0,0,0.2);
+  }
+  .dice2d.wiggle{ animation: diceWiggle .4s ease-in-out infinite; }
+  @keyframes diceWiggle{
+    0%{ transform: rotate(0deg); }
+    25%{ transform: rotate(-12deg); }
+    75%{ transform: rotate(12deg); }
+    100%{ transform: rotate(0deg); }
+  }
+  .dice2d .pip-grid{
+    width:65%; height:65%;
+    display:grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap:4px;
+  }
+  .dice2d .pip{ width:100%; height:100%; border-radius:50%; background: var(--text-color); }
+
+  /* Модальное окно */
+  .overlay{
+    position:fixed; inset:0;
+    background: rgba(0,0,0, 0.7);
+    backdrop-filter: blur(4px);
+    display:none;
+    align-items:center; justify-content:center;
+    z-index:3000;
+    padding: 20px;
+  }
+  .overlay.show{ display:flex; }
+
+  .task-modal{
+    position:relative;
+    width: 100%;
+    max-width: 480px;
+    background: #fff8e1;
+    border-radius: 20px;
+    padding:25px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    border: 6px solid var(--primary-color);
+    text-align: center;
+    animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  @keyframes popIn {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .task-content{
+    color: var(--text-color);
+    font-size: var(--task-font-size);
+    font-weight: 700;
+    line-height:1.4;
+    margin: 20px 0;
+  }
+
+  .btn{
+    padding:10px 40px; /* чуть уменьшил padding чтобы шрифт Chewy не ломал кнопку */
+    border-radius:50px;
+    border:none;
+    color: #fff;
+    font-size: 26px; /* Крупнее для Chewy */
+    font-family: 'Chewy', cursive;
+    cursor:pointer;
+    background: linear-gradient(to bottom, #ffb74d, #e65100);
+    box-shadow: 0 4px 0 #bf360c;
+    transition: all 0.1s;
+    letter-spacing: 1px;
+  }
+  .btn:active{ transform: translateY(4px); box-shadow: 0 0 0 #bf360c; }
+  .btn:hover{ filter: brightness(1.1); }
+
+  /* Старт и Победа */
+  .fullscreen-overlay{
+    position:fixed; inset:0;
+    background: rgba(62, 39, 35, 0.95);
+    display:flex; align-items:center; justify-content:center;
+    z-index:4000;
+  }
+  .modal-card{
+    background: #fff; padding:30px; border-radius:24px;
+    text-align: center; max-width: 90%; width: 400px;
+    box-shadow: 0 0 40px rgba(255, 167, 38, 0.6);
+    border: 4px solid var(--secondary-color);
+  }
+  .modal-title{
+    color: var(--text-color);
+    font-family: 'Chewy', cursive;
+    font-size: 42px;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+  }
+
+</style>
+</head>
+<body>
+<div class="game-wrap">
+  <div class="board-container">
+    <div class="board" id="board">
+      <div id="tiles"></div>
+      
+      <div class="endcap" id="startCap">START</div>
+      <div class="endcap" id="finishCap">FINISH</div>
+
+      <div class="hero" id="hero">
+        <img src="https://i.postimg.cc/BbvfLtHs/Gemini_Generated_Image_z4m6g3z4m6g3z4m6-(1).png" alt="Mouse">
+      </div>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="roll-label">Roll the dice!</div>
+    <div class="dice2d" id="dice2d">
+      <div class="pip-grid" id="pipGrid"></div>
+    </div>
+    <div class="roll-result" id="rollResult">Start</div>
+  </div>
+
+  <!-- Окно вопроса -->
+  <div class="overlay" id="taskOverlay">
+    <div class="task-modal">
+        <h2 style="color:#e65100; margin:0; font-family:'Chewy', cursive; font-size:36px;">Question</h2>
+        <div class="task-content" id="taskText"></div>
+        <button class="btn" id="closeTaskBtn">Close</button>
+    </div>
+  </div>
+
+  <!-- Победа -->
+  <div class="fullscreen-overlay" id="winOverlay" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-title">Yummy!</div>
+      <p style="font-size:18px; color:#5d4037; margin-bottom:20px;">You finished the game! Time for real pancakes!</p>
+      <button class="btn" id="restartBtn">Play Again</button>
+    </div>
+  </div>
+
+  <!-- Старт -->
+  <div class="fullscreen-overlay" id="startScreen">
+    <div class="modal-card">
+      <div class="modal-title">Pancake Day</div>
+      <!-- Вернул инструкции -->
+      <div style="font-size:18px; color:#555; margin-bottom:25px; line-height: 1.5;">
+        Help the mouse jump on the pancakes.<br>
+        1. Roll the dice.<br>
+        2. Click the pancake you land on.<br>
+        3. Answer the question!
+      </div>
+      <button class="btn" id="startBtn">PLAY</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Исходный список вопросов
+const ORIGINAL_QUESTIONS = [
+  "What is Pancake Day?",
+  "When is Pancake Day?",
+  "What do people eat on Pancake Day?",
+  "Do you like pancakes?",
+  "How often do you eat pancakes?",
+  "Who cooks pancakes in your family?",
+  "What do you put on your pancakes?",
+  "Do you like sweet or salty pancakes?",
+  "Do people eat pancakes in the morning or in the evening?",
+  "What ingredients do we need to make pancakes?",
+  "Is Pancake Day in winter or in spring?",
+  "Can you cook pancakes?",
+  "What do you drink with pancakes?",
+  "How many pancakes can you eat?",
+  "Do people have pancake races in your country?",
+  "What is your favourite topping?",
+  "Is Pancake Day a fun holiday?",
+  "Do people celebrate Pancake Day at school?",
+  "What colour are pancakes?",
+  "Are pancakes healthy?",
+  "What shape are pancakes?"
+];
+
+// Рабочий массив вопросов
+let currentQuestions = [];
+
+const NUM_TILES = ORIGINAL_QUESTIONS.length;
+const PANCAKE_IMG = "https://i.postimg.cc/cHhNLfgC/Gemini_Generated_Image_jdb6iyjdb6iyjdb6-(1).png";
+
+const boardEl = document.getElementById('board');
+const tilesEl = document.getElementById('tiles');
+const heroEl = document.getElementById('hero');
+const startCap = document.getElementById('startCap');
+const finishCap = document.getElementById('finishCap');
+const dice2d = document.getElementById('dice2d');
+const rollResultEl = document.getElementById('rollResult');
+
+let positions = [];
+let currentIndex = -1; // -1 = start
+let isAnimating = false;
+let overlayOpen = false;
+let diceRolling = false;
+let freeExplore = false;
+
+// Функция перемешивания вопросов
+function shuffleQuestions() {
+  currentQuestions = [...ORIGINAL_QUESTIONS];
+  for (let i = currentQuestions.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [currentQuestions[i], currentQuestions[j]] = [currentQuestions[j], currentQuestions[i]];
+  }
+}
+
+// --- ЛОГИКА РАСКЛАДКИ "ЗМЕЙКОЙ" ---
+function layoutSnake() {
+  positions = [];
+  const W = boardEl.clientWidth;
+  const H = boardEl.clientHeight;
+  
+  // УВЕЛИЧИЛИ ОТСТУПЫ, ЧТОБЫ БОЛЬШИЕ БЛИНЫ НЕ ВЫЛЕЗАЛИ
+  const paddingX = 100; 
+  const paddingY = 100;
+  
+  const usableW = W - paddingX * 2;
+  const usableH = H - paddingY * 2;
+
+  const rows = 3;
+  const cols = Math.ceil(NUM_TILES / rows); // 7
+
+  const stepX = usableW / (cols - 1);
+  const stepY = usableH / (rows - 1);
+
+  for (let i = 0; i < NUM_TILES; i++) {
+    const row = Math.floor(i / cols);
+    let col = i % cols;
+
+    if (row % 2 === 1) {
+      col = (cols - 1) - col;
+    }
+
+    const waveY = Math.sin(col * 0.8) * 15; 
+
+    const x = paddingX + col * stepX;
+    const y = paddingY + row * stepY + waveY;
+
+    positions.push({x, y});
+  }
+}
+
+// Рендер HTML
+function renderTiles() {
+  tilesEl.innerHTML = '';
+  positions.forEach((pos, i) => {
+    const tile = document.createElement('div');
+    // inactive больше не делает блин серым
+    tile.className = 'tile inactive';
+    tile.style.left = pos.x + 'px';
+    tile.style.top = pos.y + 'px';
+    tile.dataset.index = i;
+    tile.style.zIndex = 10 + i; 
+
+    const inner = document.createElement('div');
+    inner.className = 'tile-inner';
+    const img = document.createElement('img');
+    img.className = 'board-img';
+    img.src = PANCAKE_IMG;
+    
+    const badge = document.createElement('div');
+    badge.className = 'badge';
+    badge.textContent = i + 1;
+
+    inner.appendChild(img);
+    tile.appendChild(inner);
+    tile.appendChild(badge);
+    tilesEl.appendChild(tile);
+
+    // Клик
+    tile.addEventListener('click', () => {
+      if (overlayOpen || isAnimating || diceRolling) return;
+      const idx = parseInt(tile.dataset.index);
+      
+      if (freeExplore) {
+        showQuestion(idx);
+        return;
+      }
+      if (idx === currentIndex) {
+        showQuestion(idx);
+      }
+    });
+  });
+}
+
+function updatePositions() {
+  layoutSnake();
+  const domTiles = document.querySelectorAll('.tile');
+  domTiles.forEach((t, i) => {
+    if (positions[i]) {
+      t.style.left = positions[i].x + 'px';
+      t.style.top = positions[i].y + 'px';
+    }
+  });
+  placeDecorations();
+}
+
+function placeDecorations() {
+  if (positions.length === 0) return;
+  
+  // Большие блины - двигаем старт еще дальше (120px)
+  const first = positions[0];
+  startCap.style.left = (first.x - 120) + 'px';
+  startCap.style.top = first.y + 'px';
+
+  const last = positions[positions.length - 1];
+  finishCap.style.left = (last.x + 120) + 'px';
+  finishCap.style.top = last.y + 'px';
+
+  syncHero();
+}
+
+function syncHero() {
+  if (currentIndex === -1) {
+    const p = positions[0];
+    heroEl.style.left = (p.x - 120) + 'px';
+    heroEl.style.top = p.y + 'px';
+  } else {
+    const p = positions[currentIndex];
+    heroEl.style.left = p.x + 'px';
+    heroEl.style.top = p.y + 'px';
+  }
+}
+
+function updateHighlights() {
+  const domTiles = document.querySelectorAll('.tile');
+  domTiles.forEach((t, i) => {
+    t.classList.remove('target', 'active', 'inactive');
+    
+    if (freeExplore) {
+      t.classList.add('active'); 
+    } else {
+      if (i === currentIndex) {
+        t.classList.add('target'); 
+      } else {
+        t.classList.add('inactive');
+      }
+    }
+  });
+}
+
+// --- ДВИЖЕНИЕ ---
+function moveHero(steps) {
+  if (steps <= 0) {
+    isAnimating = false;
+    updateHighlights();
+    return;
+  }
+  
+  isAnimating = true;
+  
+  const maxIdx = NUM_TILES - 1;
+  if (currentIndex < maxIdx) {
+    currentIndex++;
+    syncHero();
+    setTimeout(() => moveHero(steps - 1), 500);
+  } else {
+    isAnimating = false;
+    updateHighlights();
+  }
+}
+
+// --- ВОПРОСЫ ---
+function showQuestion(idx) {
+  // Берем вопрос из перемешанного списка
+  const q = currentQuestions[idx];
+  document.getElementById('taskText').textContent = q;
+  document.getElementById('taskOverlay').classList.add('show');
+  overlayOpen = true;
+}
+
+document.getElementById('closeTaskBtn').onclick = () => {
+  document.getElementById('taskOverlay').classList.remove('show');
+  overlayOpen = false;
+
+  if (!freeExplore && currentIndex === NUM_TILES - 1) {
+    setTimeout(() => {
+      document.getElementById('winOverlay').style.display = 'flex';
+    }, 500);
+  }
+};
+
+// --- КУБИК D4 ---
+const pipGrid = document.getElementById('pipGrid');
+// Раскладка точек для d4 (1-4)
+const pipLayouts={
+  1:[[2,2]], 
+  2:[[1,1],[3,3]], 
+  3:[[1,1],[2,2],[3,3]],
+  4:[[1,1],[1,3],[3,1],[3,3]]
+};
+function renderPips(n){
+  pipGrid.innerHTML='';
+  (pipLayouts[n]||[]).forEach(([r,c])=>{
+    const d=document.createElement('div');
+    d.className='pip'; d.style.gridRow=r; d.style.gridColumn=c;
+    pipGrid.appendChild(d);
+  });
+}
+renderPips(1);
+
+dice2d.onclick = () => {
+  if (isAnimating || diceRolling || overlayOpen || freeExplore) return;
+  if (currentIndex >= NUM_TILES - 1) return;
+
+  diceRolling = true;
+  dice2d.classList.add('wiggle');
+  rollResultEl.textContent = '...';
+
+  // Имитация броска d4
+  let rolls = 0;
+  const interval = setInterval(() => {
+    rolls++;
+    // Визуально мелькаем числами 1-4
+    const r = Math.ceil(Math.random()*4);
+    renderPips(r);
+    if (rolls > 8) {
+      clearInterval(interval);
+      dice2d.classList.remove('wiggle');
+      diceRolling = false;
+      // Финальное число 1-4
+      const finalRoll = Math.ceil(Math.random()*4); 
+      renderPips(finalRoll);
+      rollResultEl.textContent = 'Go: ' + finalRoll;
+      moveHero(finalRoll);
+    }
+  }, 100);
+};
+
+// --- УПРАВЛЕНИЕ ---
+function initGame() {
+  shuffleQuestions(); // Мешаем вопросы
+  currentIndex = -1;
+  layoutSnake();
+  renderTiles();
+  placeDecorations();
+  updateHighlights();
+  rollResultEl.textContent = 'Start';
+  renderPips(1);
+}
+
+document.getElementById('startBtn').onclick = () => {
+  document.getElementById('startScreen').style.display = 'none';
+  initGame(); // Инициализация при первом старте
+};
+
+document.getElementById('restartBtn').onclick = () => {
+  document.getElementById('winOverlay').style.display = 'none';
+  initGame(); // Реинициализация (перемешивание) при рестарте
+};
+
+// Инит при загрузке (чтобы фон был виден, но игра не началась)
+window.onload = () => {
+  layoutSnake();
+  renderTiles(); // Рендерим, чтобы на фоне было видно
+  placeDecorations();
+  // Но вопросы помешаем только по нажатию Start
+};
+
+window.onresize = () => {
+  updatePositions();
+};
+
+</script>
+</body>
+</html>
